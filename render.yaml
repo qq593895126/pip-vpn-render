@@ -1,0 +1,11 @@
+# Render.com Blueprint for the VLESS-over-WebSocket proxy.
+# Deploy from a GitHub repo whose root contains this file, main.ts and Dockerfile
+# (e.g. push the contents of this directory to a repo, then use "New Blueprint"
+# in the Render dashboard, or "New Web Service" with Docker environment).
+# Free plan: web service sleeps after inactivity and spins up on first request.
+services:
+  - type: web
+    name: pip-vpn
+    env: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
