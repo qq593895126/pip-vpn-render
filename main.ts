@@ -67,16 +67,29 @@ function handleWebSocket(socket: WebSocket): void {
           remoteConn = await Deno.connect({ hostname: address, port });
           remoteWriter = remoteConn.writable.getWriter();
 
-          // VLESS response header: version + addon length 0, prepended to first payload
-          const header = new Uint8Array([version, 0]);
+          // Forward ONLY the payload to the target — the VLESS response
+          // header must NOT go to the target.
           const firstPayload = buf.slice(offset);
-          const out = new Uint8Array(header.length + firstPayload.length);
-          out.set(header, 0);
-          out.set(firstPayload, header.length);
-          await remoteWriter.write(out);
+          await remoteWriter.write(firstPayload);
 
+          // VLESS response header [version, 0] goes back to the CLIENT,
+          // prepended to the first chunk received from the target.
+          const header = new Uint8Array([version, 0]);
+          let headerSent = false;
           remoteConn.readable.pipeTo(new WritableStream({
-            write(chunk) { try { socket.send(chunk); } catch (_e) { /* ignore */ } },
+            write(chunk) {
+              try {
+                if (!headerSent) {
+                  headerSent = true;
+                  const out = new Uint8Array(header.length + chunk.length);
+                  out.set(header, 0);
+                  out.set(chunk, header.length);
+                  socket.send(out);
+                } else {
+                  socket.send(chunk);
+                }
+              } catch (_e) { /* ignore */ }
+            },
             close() { try { socket.close(); } catch (_e) { /* ignore */ } },
             abort() { try { socket.close(); } catch (_e) { /* ignore */ } },
           })).catch(() => { try { socket.close(); } catch (_e) { /* ignore */ } });
